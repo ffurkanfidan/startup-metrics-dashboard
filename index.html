@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Startup Metrics Dashboard</title>
+  <style>
+    :root{
+      --bg:#0f172a; /* slate-900 */
+      --panel:#111827; /* gray-900 */
+      --panel-2:#1f2937; /* gray-800 */
+      --text:#e5e7eb; /* gray-200 */
+      --muted:#9ca3af; /* gray-400 */
+      --good:#10b981; /* emerald-500 */
+      --bad:#ef4444; /* red-500 */
+      --warn:#f59e0b; /* amber-500 */
+      --accent:#3b82f6; /* blue-500 */
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:linear-gradient(180deg,#0b1220,#0f172a);color:var(--text);
+    }
+    .container{max-width:1200px;margin:0 auto;padding:24px}
+    header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+    .title{font-size:clamp(20px,3vw,28px);font-weight:700;letter-spacing:.2px}
+    .sub{color:var(--muted);font-size:14px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.02));border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:16px}
+    .grid{display:grid;gap:16px}
+    .grid.kpis{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+    .kpi .label{font-size:13px;color:var(--muted)}
+    .kpi .value{font-size:24px;font-weight:700;margin-top:6px}
+    .kpi .delta{margin-top:4px;font-size:12px}
+    .delta.good{color:var(--good)}
+    .delta.bad{color:var(--bad)}
+    .pill{display:inline-flex;align-items:center;gap:8px;background:rgba(59,130,246,.12);color:#cfe1ff;border:1px solid rgba(59,130,246,.35);padding:6px 10px;border-radius:999px;font-size:12px}
+    form{display:grid;gap:12px}
+    .form-grid{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+    @media (min-width:900px){.form-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    label{display:grid;gap:6px;font-size:12px;color:var(--muted)}
+    input{background:var(--panel-2);color:var(--text);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px 12px;font-size:14px}
+    input:focus{outline:2px solid rgba(59,130,246,.6);border-color:rgba(59,130,246,.6)}
+    .actions{display:flex;gap:10px;flex-wrap:wrap}
+    button{cursor:pointer;background:var(--accent);color:white;border:none;padding:10px 14px;border-radius:10px;font-weight:600}
+    button.secondary{background:transparent;border:1px solid rgba(255,255,255,.16)}
+    button.danger{background:var(--bad)}
+    table{width:100%;border-collapse:separate;border-spacing:0 8px}
+    th,td{padding:10px 12px;text-align:left;font-size:14px}
+    thead th{color:#cbd5e1;font-weight:600}
+    tbody tr{background:rgba(255,255,255,.03)}
+    tbody tr td:first-child{border-top-left-radius:10px;border-bottom-left-radius:10px}
+    tbody tr td:last-child{border-top-right-radius:10px;border-bottom-right-radius:10px}
+    .tag{font-size:12px;padding:4px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.18)}
+    .tag.good{background:rgba(16,185,129,.12);color:#ccf6e6;border-color:rgba(16,185,129,.3)}
+    .tag.warn{background:rgba(245,158,11,.12);color:#ffe7c2;border-color:rgba(245,158,11,.3)}
+    .tag.bad{background:rgba(239,68,68,.12);color:#ffd1d1;border-color:rgba(239,68,68,.3)}
+    .insights{display:grid;gap:10px}
+    .insights .item{display:flex;gap:10px;align-items:flex-start}
+    .dot{width:10px;height:10px;border-radius:999px;margin-top:6px}
+    .dot.good{background:var(--good)}
+    .dot.bad{background:var(--bad)}
+    .dot.warn{background:var(--warn)}
+    .muted{color:var(--muted)}
+    .right{display:flex;gap:12px;align-items:center}
+    .hint{font-size:12px;color:var(--muted)}
+    .tests{font-size:13px}
+    .tests .pass{color:var(--good)}
+    .tests .fail{color:var(--bad)}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="title">Startup Metrics Dashboard</div>
+        <div class="sub">Subscription-based mobile car wash service – persistent data via localStorage</div>
+      </div>
+      <div class="right">
+        <span class="pill" title="BI Types Shown">Descriptive · Predictive (Runway)</span>
+        <button id="seedBtn" class="secondary" title="Load sample data">Load Sample Data</button>
+        <button id="testBtn" class="secondary" title="Run built-in tests">Run Tests</button>
+        <button id="clearBtn" class="danger" title="Clear all data" type="button">Clear All</button>
+      </div>
+    </header>
+
+    <!-- KPI CARDS -->
+    <section class="grid kpis">
+      <div class="card kpi" id="kpi-cash">
+        <div class="label">Current Cash Balance</div>
+        <div class="value" id="cashBalance">—</div>
+        <div class="delta" id="cashDelta"></div>
+      </div>
+      <div class="card kpi" id="kpi-burn">
+        <div class="label">Average Monthly Burn</div>
+        <div class="value" id="avgBurn">—</div>
+        <div class="delta muted">Average monthly expenses</div>
+      </div>
+      <div class="card kpi" id="kpi-avgmrr">
+        <div class="label">Average MRR</div>
+        <div class="value" id="avgMRR">—</div>
+        <div class="delta muted">Across selected periods</div>
+      </div>
+      <div class="card kpi" id="kpi-profit">
+        <div class="label">Average Monthly Profit</div>
+        <div class="value" id="avgProfit">—</div>
+        <div class="delta" id="profitStatus"></div>
+      </div>
+      <div class="card kpi" id="kpi-runway">
+        <div class="label">Runway (months)</div>
+        <div class="value" id="runway">—</div>
+        <div class="delta" id="runwayStatus"></div>
+      </div>
+      <div class="card kpi" id="kpi-cust">
+        <div class="label">Customer Growth</div>
+        <div class="value" id="custGrowth">—</div>
+        <div class="delta" id="custDelta"></div>
+      </div>
+    </section>
+
+    <!-- FORM -->
+    <section class="card" style="margin-top:16px">
+      <h3 style="margin:0 0 8px 0">Add Monthly Metric</h3>
+      <form id="entryForm" novalidate>
+        <div class="form-grid">
+          <label>Month/Period
+            <input required placeholder="e.g., Jan 2025" id="period" />
+          </label>
+          <label>MRR (€)
+            <input required type="number" min="0" step="0.01" id="mrr" />
+          </label>
+          <label>New Customers
+            <input required type="number" min="0" step="1" id="newCustomers" />
+          </label>
+          <label>Churned Customers
+            <input required type="number" min="0" step="1" id="churn" />
+          </label>
+          <label>Operating Expenses (€)
+            <input required type="number" min="0" step="0.01" id="expenses" />
+          </label>
+          <label>Cash Balance (€)
+            <input type="number" min="0" step="0.01" id="cash" />
+          </label>
+        </div>
+        <div class="actions">
+          <label style="display:flex;align-items:center;gap:8px" class="hint">
+            <input type="checkbox" id="autoCash" checked /> Auto-calculate cash (Cash = previous cash + MRR − expenses)
+          </label>
+          <button type="submit">Add Entry</button>
+        </div>
+        <div id="formError" class="muted" style="margin-top:6px"></div>
+      </form>
+    </section>
+
+    <!-- TABLE -->
+    <section class="card" style="margin-top:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <h3 style="margin:0">Records</h3>
+        <div class="muted">Note: Runway uses the latest cash; cash can be auto-calculated from entries.</div>
+      </div>
+      <div style="overflow:auto; margin-top:10px">
+        <table>
+          <thead>
+            <tr>
+              <th>Period</th>
+              <th>MRR</th>
+              <th>New Cust.</th>
+              <th>Churn</th>
+              <th>Expenses</th>
+              <th>Cash</th>
+              <th>Net Cust.</th>
+              <th>Net Rev. Growth</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- INSIGHTS -->
+    <section class="card" style="margin-top:16px">
+      <h3 style="margin:0 0 8px 0">Automatic Insights</h3>
+      <div class="insights" id="insights"></div>
+    </section>
+
+    <!-- DIAGNOSTICS / TESTS OUTPUT -->
+    <section class="card tests" style="margin-top:16px">
+      <h3 style="margin:0 0 8px 0">Diagnostics</h3>
+      <ul id="testResults"></ul>
+    </section>
+
+  </div>
+
+  <script>
+    const KEY = 'startup-metrics-v1';
+
+    // Robust storage wrapper with in-memory fallback
+    const store = (()=>{
+      try{
+        const t='__test__';
+        localStorage.setItem(t,'1');
+        localStorage.removeItem(t);
+        return {
+          get(){ try{ return JSON.parse(localStorage.getItem(KEY)||'[]') } catch(e){ console.warn('Parse failed', e); return [] } },
+          set(v){ try{ localStorage.setItem(KEY, JSON.stringify(v)); } catch(e){ console.error('Save failed', e); } },
+          clear(){ try{ localStorage.removeItem(KEY); } catch(e){ console.error('Clear failed', e); } }
+        }
+      }catch(e){
+        console.warn('localStorage unavailable, using in-memory store', e);
+        let mem = [];
+        return {
+          get(){ return mem.slice(); },
+          set(v){ mem = JSON.parse(JSON.stringify(v)); },
+          clear(){ mem = []; }
+        }
+      }
+    })();
+
+    const q = (id)=> document.getElementById(id);
+    const setText = (id, text)=>{ const el=q(id); if(el) el.textContent=text; };
+    const setClass = (id, cls)=>{ const el=q(id); if(el) el.className=cls; };
+
+    function load(){ return store.get(); }
+    function save(data){ store.set(data); }
+
+    function currency(n){
+      if(n===null||n===undefined||isNaN(n)) return '—';
+      return new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(n);
+    }
+    function pct(p){
+      if(p===null||p===undefined||isNaN(p)) return '—';
+      const sign = p>0?'+':'';return sign + (p*100).toFixed(1) + '%';
+    }
+
+    function calcKPIs(data){
+      if(data.length===0) return {avgBurn:0, runway:null, growth:null, cash:null, cashDelta:null, avgMRR:0, avgProfit:0, activeSeries:[], revDelta:null};
+
+      const mrrs = data.map(d=>+d.mrr);
+      const expenses = data.map(d=>+d.expenses);
+      const cashes = data.map(d=>+d.cash);
+      const news = data.map(d=>+d.newCustomers);
+      const churns = data.map(d=>+d.churn);
+
+      const avgMRR = mrrs.reduce((a,b)=>a+b,0) / mrrs.length;
+      const avgBurn = expenses.reduce((a,b)=>a+b,0) / expenses.length;
+      const avgProfit = avgMRR - avgBurn;
+
+      const lastCash = cashes.at(-1);
+      let cashDelta = null;
+      if(cashes.length>=2){
+        const diff = cashes.at(-1) - cashes.at(-2);
+        cashDelta = (cashes.at(-2)!==0) ? diff/cashes.at(-2) : (diff>0?1:-1);
+      }
+      const runway = avgBurn>0 ? (lastCash/avgBurn) : null;
+
+      // Approx active customers series: cumulative sum of (new - churn)
+      const activeSeries = [];
+      let active = 0;
+      for(let i=0;i<data.length;i++){
+        active += (news[i] - churns[i]);
+        activeSeries.push(active);
+      }
+      const growth = (activeSeries[0]!==0) ? ((activeSeries.at(-1)-activeSeries[0]) / Math.max(1,Math.abs(activeSeries[0]))) : (activeSeries.at(-1)>0 ? 1 : 0);
+
+      return {avgBurn, runway, growth, cash:lastCash, cashDelta, avgMRR, avgProfit, activeSeries};
+    }
+
+    function render(){
+      const data = load();
+      const {avgBurn, runway, growth, cash, cashDelta, avgMRR, avgProfit, activeSeries} = calcKPIs(data);
+
+      // KPI values (guarded setters)
+      setText('cashBalance', cash==null? '—' : currency(cash));
+      if(cashDelta!=null){
+        setText('cashDelta', (cashDelta>=0? `▲ ${pct(cashDelta)}`: `▼ ${pct(cashDelta)}`));
+        setClass('cashDelta', 'delta ' + (cashDelta>=0? 'good':'bad'));
+      } else {
+        setText('cashDelta','');
+        setClass('cashDelta','delta');
+      }
+
+      setText('avgBurn', currency(avgBurn));
+      setText('avgMRR', currency(avgMRR));
+      setText('avgProfit', currency(avgProfit));
+      setText('runway', runway==null? '—' : runway.toFixed(1));
+      if(q('profitStatus')){
+        q('profitStatus').textContent = avgProfit>=0? 'Profitable on average' : 'Average monthly loss';
+        q('profitStatus').className = 'delta ' + (avgProfit>=0? 'good':'bad');
+      }
+      if(q('runwayStatus')){
+        if(runway==null){ q('runwayStatus').textContent=''; q('runwayStatus').className='delta muted'; }
+        else if(runway<3){ q('runwayStatus').textContent='Critical: under 3 months'; q('runwayStatus').className='delta bad'; }
+        else if(runway<6){ q('runwayStatus').textContent='Warning: under 6 months'; q('runwayStatus').className='delta warn'; }
+        else { q('runwayStatus').textContent='Healthy'; q('runwayStatus').className='delta good'; }
+      }
+
+      const cg = q('custGrowth');
+      const cd = q('custDelta');
+      const lastActive = activeSeries.at(-1)||0;
+      if(cg) cg.textContent = lastActive.toString();
+      if(cd){
+        cd.textContent = (growth==null? '' : (growth>=0? `▲ ${pct(growth)}`: `▼ ${pct(growth)}`));
+        cd.className = 'delta ' + (growth>=0? 'good':'bad');
+      }
+
+      // Rows
+      const tbody = q('rows');
+      if(tbody){
+        tbody.innerHTML = '';
+        for(let i=0;i<data.length;i++){
+          const d = data[i];
+          const prev = data[i-1];
+          const netCustomers = (+d.newCustomers) - (+d.churn);
+          let netRevDelta = '—';
+          if(prev){
+            const delta = (+d.mrr - +prev.mrr);
+            const pctDelta = (prev.mrr!=0) ? delta/prev.mrr : (delta>0?1:-1);
+            netRevDelta = (pctDelta>=0? `▲ ${pct(pctDelta)}` : `▼ ${pct(pctDelta)}`);
+          }
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${d.period}</td>
+            <td>${currency(+d.mrr)}</td>
+            <td>${+d.newCustomers}</td>
+            <td>${+d.churn}</td>
+            <td>${currency(+d.expenses)}</td>
+            <td>${currency(+d.cash)}</td>
+            <td><span class="tag ${netCustomers>0?'good':(netCustomers<0?'bad':'warn')}">${netCustomers}</span></td>
+            <td>${netRevDelta}</td>
+            <td><button class="secondary" data-del="${i}">Delete</button></td>
+          `;
+          tbody.appendChild(tr);
+        }
+      }
+
+      // Insights
+      const insights = q('insights');
+      if(insights){
+        insights.innerHTML = '';
+        const addInsight = (type, text)=>{
+          const div = document.createElement('div');
+          div.className = 'item';
+          div.innerHTML = `<span class="dot ${type}"></span><div>${text}</div>`;
+          insights.appendChild(div);
+        }
+        if(runway!=null){
+          if(runway<3) addInsight('bad','Runway is under 3 months. Consider emergency cash injection, cost cuts, or pricing review.');
+          else if(runway<6) addInsight('warn','Runway is under 6 months. Freeze non-essential spend and push churn-reduction campaigns.');
+          else addInsight('good','Runway looks healthy. Selective growth bets can be considered.');
+        }
+        if(avgProfit<0){
+          addInsight('warn','Average monthly profit is negative. Review pricing, trim expenses, or boost ARPU.');
+        }
+        const dataArr = load();
+        if(dataArr.length>=3){
+          const last3 = dataArr.slice(-3).map(d=>+d.churn);
+          if(last3[2]>last3[1] && last3[1]>last3[0]){
+            addInsight('bad','Churn increased for 3 consecutive periods. Run reactivation offers for low-usage segments.');
+          }
+        }
+      }
+
+      // Attach delete handlers
+      document.querySelectorAll('[data-del]').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+          const idx = +btn.getAttribute('data-del');
+          const arr = load();
+          arr.splice(idx,1); save(arr); render();
+        });
+      });
+    }
+
+    // Form handling
+    const autoCashEl = q('autoCash');
+    const cashInput = q('cash');
+    function updateCashInputState(){
+      if(!autoCashEl || !cashInput) return;
+      const auto = autoCashEl.checked;
+      cashInput.disabled = auto;
+      cashInput.placeholder = auto? 'auto-calculated' : '';
+    }
+    if(autoCashEl) autoCashEl.addEventListener('change', updateCashInputState);
+    updateCashInputState();
+
+    q('entryForm')?.addEventListener('submit', (e)=>{
+      e.preventDefault();
+      const error = q('formError');
+      if(error) error.textContent='';
+      const period = q('period').value.trim();
+      const mrr = parseFloat(q('mrr').value);
+      const newCustomers = parseInt(q('newCustomers').value,10);
+      const churn = parseInt(q('churn').value,10);
+      const expenses = parseFloat(q('expenses').value);
+      let cash = parseFloat(q('cash').value);
+
+      if(!period){ if(error) error.textContent='Period is required.'; return; }
+      if([mrr,newCustomers,churn,expenses].some(n=>Number.isNaN(n) || n<0)){
+        if(error) error.textContent='MRR, New Customers, Churn, and Expenses must be ≥ 0.'; return;
+      }
+
+      const data = load();
+      if(autoCashEl?.checked || Number.isNaN(cash)){
+        const prevCash = data.length? (+data[data.length-1].cash) : 0;
+        cash = prevCash + mrr - expenses;
+      } else if(cash<0){
+        if(error) error.textContent='Cash cannot be negative.'; return;
+      }
+
+      const payload = {period,mrr,newCustomers,churn,expenses,cash, createdAt:Date.now()};
+      data.push(payload); save(data); (e.target).reset(); updateCashInputState(); render();
+    });
+
+    // Seed & clear
+    q('seedBtn')?.addEventListener('click', ()=>{
+      const sample = [
+        {period:'Jan 2025', mrr: 52000, newCustomers: 42, churn: 18, expenses: 38000, cash: 240000},
+        {period:'Feb 2025', mrr: 56000, newCustomers: 45, churn: 20, expenses: 39500, cash: 256500},
+        {period:'Mar 2025', mrr: 60000, newCustomers: 49, churn: 22, expenses: 41000, cash: 275500},
+        {period:'Apr 2025', mrr: 64000, newCustomers: 50, churn: 26, expenses: 43000, cash: 296500},
+        {period:'May 2025', mrr: 67000, newCustomers: 52, churn: 28, expenses: 45500, cash: 318000},
+        {period:'Jun 2025', mrr: 69000, newCustomers: 54, churn: 30, expenses: 47000, cash: 340000},
+        {period:'Jul 2025', mrr: 71000, newCustomers: 55, churn: 33, expenses: 48900, cash: 362100},
+        {period:'Aug 2025', mrr: 70500, newCustomers: 53, churn: 36, expenses: 50500, cash: 382100},
+      ];
+      save(sample); render();
+    });
+
+    q('clearBtn')?.addEventListener('click', (e)=>{
+      e.preventDefault();
+      if(window.confirm('Delete all saved data?')){
+        store.clear();
+        render();
+        alert('All data cleared.');
+      }
+    });
+
+    // ---- Built-in tests (manual trigger) ----
+    function approxEqual(a,b,eps=1e-6){ return Math.abs(a-b) < eps; }
+    function pushResult(ok, msg){
+      const ul = q('testResults');
+      if(!ul) return;
+      const li = document.createElement('li');
+      li.className = ok? 'pass' : 'fail';
+      li.textContent = (ok? '✓ ' : '✗ ') + msg;
+      ul.appendChild(li);
+    }
+    function clearResults(){ const ul=q('testResults'); if(ul) ul.innerHTML=''; }
+
+    function runTests(){
+      clearResults();
+      // Test 1: Required DOM elements exist
+      const ids = ['cashBalance','cashDelta','avgBurn','avgMRR','avgProfit','profitStatus','custGrowth','custDelta','rows','insights','entryForm','period','mrr','newCustomers','churn','expenses','cash','autoCash','seedBtn','clearBtn','runway','runwayStatus'];
+      let allExist = true;
+      ids.forEach(id=>{ const ok = !!q(id); pushResult(ok, `DOM element #${id} ${ok?'exists':'is missing'}`); if(!ok) allExist=false; });
+
+      // Test 2: calcKPIs with empty data
+      const k0 = calcKPIs([]);
+      pushResult(k0.avgBurn===0 && k0.avgMRR===0 && k0.runway===null, 'calcKPIs([]) returns zeros/nulls as expected');
+
+      // Test 3: calcKPIs with simple fixture
+      const fx = [
+        {period:'T1', mrr:100, newCustomers:10, churn:5, expenses:50, cash:1000},
+        {period:'T2', mrr:200, newCustomers:12, churn:4, expenses:70, cash:1100}
+      ];
+      const k1 = calcKPIs(fx);
+      pushResult(approxEqual(k1.avgMRR,150), 'Average MRR = 150');
+      pushResult(approxEqual(k1.avgBurn,60), 'Average Burn = 60');
+      pushResult(approxEqual(k1.avgProfit,90), 'Average Profit = 90');
+      pushResult(approxEqual(k1.cash,1100), 'Last cash = 1100');
+      pushResult(k1.runway && k1.runway>18 && k1.runway<19, 'Runway ≈ 18.3 months');
+
+      // Test 4: currency formatting
+      pushResult(currency(1234).startsWith('€'), 'Currency uses EUR');
+
+      // Test 5: pct formatting
+      pushResult(pct(0.123)==='+12.3%', 'pct() formats correctly');
+
+      if(allExist){ pushResult(true,'All required elements present – rendering should not throw.'); }
+    }
+
+    q('testBtn')?.addEventListener('click', runTests);
+
+    // Init
+    (function init(){
+      render();
+    })();
+  </script>
+</body>
+</html>
